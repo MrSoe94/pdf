@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Editor Web - dengan Arial</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <style>
+        :root {
+            --color-primary: #218081;
+            --color-bg: #f5f5f5;
+            --color-surface: #ffffff;
+            --color-text: #133435;
+            --color-border: #e0e0e0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--color-bg);
+            color: var(--color-text);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: var(--color-surface);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .upload-section {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        input[type="file"] {
+            padding: 8px 12px;
+            border: 2px solid var(--color-border);
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #218081;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #1a6b64;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        .pdf-viewer {
+            background: var(--color-surface);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .viewer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid var(--color-border);
+            background: #f9f9f9;
+        }
+
+        .viewer-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .viewer-controls button {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        #pdfCanvas {
+            border: 1px solid var(--color-border);
+            display: block;
+            margin: auto;
+            max-width: 100%;
+            background: white;
+            cursor: default;
+            user-select: none;
+        }
+
+        .canvas-container {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            min-height: 600px;
+        }
+
+        .sidebar {
+            background: var(--color-surface);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            height: fit-content;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid var(--color-primary);
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #666;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        input[type="color"] {
+            width: 50px;
+            height: 36px;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .position-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .position-group input {
+            width: 100%;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+            flex-direction: column;
+        }
+
+        .action-buttons button {
+            width: 100%;
+            padding: 10px;
+        }
+
+        .action-buttons .btn-danger {
+            background: #e74c3c;
+        }
+
+        .action-buttons .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-size: 12px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+
+        .page-counter {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .text-list {
+            margin-top: 20px;
+            border-top: 2px solid var(--color-primary);
+            padding-top: 15px;
+        }
+
+        .text-item {
+            background: #f9f9f9;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .text-item:hover {
+            background: #f0f0f0;
+            border-color: var(--color-primary);
+        }
+
+        .text-item.selected {
+            background: #e8f4f3;
+            border-color: var(--color-primary);
+            border-width: 2px;
+        }
+
+        .text-item-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .text-item-info {
+            flex: 1;
+            font-size: 12px;
+        }
+
+        .text-item-text {
+            font-weight: 600;
+            color: var(--color-text);
+            word-break: break-word;
+            margin-bottom: 3px;
+        }
+
+        .text-item-meta {
+            color: #999;
+            font-size: 11px;
+        }
+
+        .text-item-actions {
+            display: flex;
+            gap: 5px;
+            margin-left: 10px;
+        }
+
+        .text-item-actions button {
+            padding: 5px 10px;
+            font-size: 11px;
+            min-width: auto;
+        }
+
+        .btn-edit {
+            background: #3498db;
+        }
+
+        .btn-edit:hover {
+            background: #2980b9;
+        }
+
+        .btn-delete {
+            background: #e74c3c;
+        }
+
+        .btn-delete:hover {
+            background: #c0392b;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                height: auto;
+                max-height: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 PDF Editor Web</h1>
+            <p style="color: #666; font-size: 14px;">Import PDF dan edit teks dengan font Arial, Times New Roman, dan Courier</p>
+        </header>
+
+        <div class="upload-section" style="margin-top: 20px;">
+            <input type="file" id="pdfInput" accept=".pdf" />
+            <button onclick="loadPDF()">Upload PDF</button>
+        </div>
+
+        <div id="pdfContainer" style="display: none; margin-top: 20px;">
+            <div class="main-content">
+                <div class="pdf-viewer">
+                    <div class="viewer-header">
+                        <div class="page-counter">
+                            Halaman <span id="pageNum">1</span> dari <span id="pageCount">0</span>
+                        </div>
+                        <div class="viewer-controls">
+                            <button id="prevPage" onclick="previousPage()">← Sebelumnya</button>
+                            <button id="nextPage" onclick="nextPage()">Selanjutnya →</button>
+                        </div>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="pdfCanvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="sidebar">
+                    <h3>Tambah Teks</h3>
+
+                    <div class="form-group">
+                        <label>Teks</label>
+                        <textarea id="textContent" placeholder="Masukkan teks..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Ukuran Font</label>
+                        <input type="number" id="fontSize" value="14" min="8" max="72" />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Warna Teks</label>
+                        <input type="color" id="textColor" value="#000000" />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Font</label>
+                        <select id="fontFamily">
+                            <optgroup label="Arial (Rekomendasi)">
+                                <option value="Helvetica">Arial</option>
+                                <option value="Helvetica-Bold">Arial Bold</option>
+                                <option value="Helvetica-Oblique">Arial Italic</option>
+                                <option value="Helvetica-BoldOblique">Arial Bold Italic</option>
+                            </optgroup>
+                            <optgroup label="Times New Roman">
+                                <option value="Times-Roman">Times New Roman</option>
+                                <option value="Times-Roman-Bold">Times New Roman Bold</option>
+                                <option value="Times-Roman-Italic">Times New Roman Italic</option>
+                                <option value="Times-Roman-BoldItalic">Times New Roman Bold Italic</option>
+                            </optgroup>
+                            <optgroup label="Courier New (Monospace)">
+                                <option value="Courier">Courier New</option>
+                                <option value="Courier-Bold">Courier New Bold</option>
+                                <option value="Courier-Oblique">Courier New Italic</option>
+                                <option value="Courier-BoldOblique">Courier New Bold Italic</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Posisi X, Y</label>
+                        <div class="position-group">
+                            <input type="number" id="posX" value="50" placeholder="X" />
+                            <input type="number" id="posY" value="50" placeholder="Y" />
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button id="addBtn" onclick="addText()" style="background: #27ae60;">✓ Tambah Teks</button>
+                        <button onclick="downloadPDF()">⬇ Unduh PDF</button>
+                        <button class="btn-danger" onclick="clearEdits()">🔄 Reset Semua</button>
+                    </div>
+
+                    <div id="statusMsg" class="status"></div>
+
+                    <div class="text-list">
+                        <h3 style="margin-bottom: 10px; border-bottom: 1px solid var(--color-border); padding-bottom: 8px; margin-top: 0;">📝 Teks Ditambahkan</h3>
+                        <div id="textListContainer" style="font-size: 12px; color: #999;">
+                            Belum ada teks ditambahkan
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CANVAS_SCALE = 1.5;
+        
+        let pdfDoc = null;
+        let currentPage = 1;
+        let pdfLibDoc = null;
+        let edits = [];
+        let selectedTextIndex = null;
+        let draggingTextIndex = null;
+        let dragOffset = { x: 0, y: 0 };
+        let isRendering = false;
+        let pendingRender = false;
+        let renderTimeout = null;
+
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            console.log('PDF.js worker configured');
+        } else {
+            console.error('PDF.js library not loaded');
+        }
+
+        function loadPDF() {
+            const fileInput = document.getElementById('pdfInput');
+            if (!fileInput.files.length) {
+                showStatus('Pilih file PDF terlebih dahulu', 'error');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            console.log('File selected:', file.name, file.size);
+            showStatus('Sedang memproses PDF...', 'success');
+            
+            const reader = new FileReader();
+
+            reader.onload = async (e) => {
+                try {
+                    const data = e.target.result;
+                    console.log('Data loaded, size:', data.byteLength);
+                    
+                    const dataCopy1 = data.slice(0);
+                    const dataCopy2 = data.slice(0);
+                    
+                    const pdf = await pdfjsLib.getDocument({ data: dataCopy1 }).promise;
+                    console.log('PDF.js loaded, pages:', pdf.numPages);
+                    pdfDoc = pdf;
+                    
+                    pdfLibDoc = await PDFLib.PDFDocument.load(dataCopy2);
+                    console.log('PDF-lib loaded');
+
+                    document.getElementById('pageCount').textContent = pdfDoc.numPages;
+                    document.getElementById('pdfContainer').style.display = 'block';
+                    currentPage = 1;
+                    edits = [];
+                    selectedTextIndex = null;
+                    
+                    await renderPage(1);
+                    setupCanvasEvents();
+                    updateTextList();
+                    showStatus('✓ PDF berhasil dimuat!', 'success');
+                } catch (error) {
+                    console.error('PDF loading error:', error);
+                    showStatus('❌ Error: ' + error.message, 'error');
+                }
+            };
+
+            reader.onerror = (error) => {
+                console.error('File reading error:', error);
+                showStatus('❌ Error membaca file: ' + error.message, 'error');
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        async function renderPage(pageNum) {
+            if (isRendering) {
+                pendingRender = true;
+                return;
+            }
+            
+            isRendering = true;
+            
+            try {
+                const page = await pdfDoc.getPage(pageNum);
+                const canvas = document.getElementById('pdfCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                const viewport = page.getViewport({ scale: CANVAS_SCALE });
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                await page.render({
+                    canvasContext: ctx,
+                    viewport: viewport
+                }).promise;
+
+                for (let i = 0; i < edits.length; i++) {
+                    const edit = edits[i];
+                    if (edit.page === pageNum) {
+                        ctx.fillStyle = edit.color;
+                        ctx.font = `${getFontStyle(edit.fontFamily)} ${edit.fontSize}px ${getFontFamily(edit.fontFamily)}`;
+                        ctx.fillText(edit.text, edit.posX, edit.posY);
+                        
+                        if (selectedTextIndex === i) {
+                            const metrics = ctx.measureText(edit.text);
+                            ctx.strokeStyle = '#218081';
+                            ctx.lineWidth = 3;
+                            ctx.strokeRect(edit.posX - 6, edit.posY - edit.fontSize - 6, metrics.width + 12, edit.fontSize + 12);
+                        }
+                    }
+                }
+
+                document.getElementById('pageNum').textContent = pageNum;
+            } catch (error) {
+                showStatus('Error render halaman: ' + error.message, 'error');
+            } finally {
+                isRendering = false;
+                if (pendingRender) {
+                    pendingRender = false;
+                    renderPage(pageNum);
+                }
+            }
+        }
+
+        function getFontFamily(fontName) {
+            const fontMap = {
+                'Helvetica': 'Arial, sans-serif',
+                'Helvetica-Bold': 'Arial, sans-serif',
+                'Helvetica-Oblique': 'Arial, sans-serif',
+                'Helvetica-BoldOblique': 'Arial, sans-serif',
+                'Times-Roman': 'Times New Roman, serif',
+                'Times-Roman-Bold': 'Times New Roman, serif',
+                'Times-Roman-Italic': 'Times New Roman, serif',
+                'Times-Roman-BoldItalic': 'Times New Roman, serif',
+                'Courier': 'Courier New, monospace',
+                'Courier-Bold': 'Courier New, monospace',
+                'Courier-Oblique': 'Courier New, monospace',
+                'Courier-BoldOblique': 'Courier New, monospace'
+            };
+            return fontMap[fontName] || 'Arial, sans-serif';
+        }
+
+        function getFontStyle(fontName) {
+            if (fontName.includes('Bold') && fontName.includes('Oblique')) return 'bold italic';
+            if (fontName.includes('Bold')) return 'bold';
+            if (fontName.includes('Oblique')) return 'italic';
+            return 'normal';
+        }
+
+        function previousPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderPage(currentPage);
+            }
+        }
+
+        function nextPage() {
+            if (currentPage < pdfDoc.numPages) {
+                currentPage++;
+                renderPage(currentPage);
+            }
+        }
+
+        function getTextBounds(edit, ctx) {
+            ctx.font = `${getFontStyle(edit.fontFamily)} ${edit.fontSize}px ${getFontFamily(edit.fontFamily)}`;
+            const metrics = ctx.measureText(edit.text);
+            return {
+                x: edit.posX,
+                y: edit.posY - edit.fontSize,
+                width: metrics.width,
+                height: edit.fontSize + 4,
+                baseline: edit.posY
+            };
+        }
+
+        function isPointInText(x, y, bounds, padding = 10) {
+            return x >= bounds.x - padding && 
+                   x <= bounds.x + bounds.width + padding &&
+                   y >= bounds.y - padding && 
+                   y <= bounds.baseline + padding;
+        }
+
+        function setupCanvasEvents() {
+            const canvas = document.getElementById('pdfCanvas');
+            
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const ctx = canvas.getContext('2d');
+                
+                for (let i = edits.length - 1; i >= 0; i--) {
+                    const edit = edits[i];
+                    if (edit.page === currentPage) {
+                        const bounds = getTextBounds(edit, ctx);
+                        
+                        if (isPointInText(x, y, bounds)) {
+                            draggingTextIndex = i;
+                            selectedTextIndex = i;
+                            dragOffset.x = x - edit.posX;
+                            dragOffset.y = y - edit.posY;
+                            canvas.style.cursor = 'grabbing';
+                            updateTextList();
+                            renderPage(currentPage);
+                            return;
+                        }
+                    }
+                }
+                selectedTextIndex = null;
+                updateTextList();
+                renderPage(currentPage);
+            });
+            
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const ctx = canvas.getContext('2d');
+                
+                if (draggingTextIndex !== null) {
+                    const edit = edits[draggingTextIndex];
+                    const newX = x - dragOffset.x;
+                    const newY = y - dragOffset.y;
+                    
+                    edits[draggingTextIndex].posX = Math.max(0, newX);
+                    edits[draggingTextIndex].posY = Math.max(edit.fontSize + 2, newY);
+                    
+                    document.getElementById('posX').value = Math.round(edits[draggingTextIndex].posX);
+                    document.getElementById('posY').value = Math.round(edits[draggingTextIndex].posY);
+                    
+                    clearTimeout(renderTimeout);
+                    renderTimeout = setTimeout(() => {
+                        renderPage(currentPage);
+                    }, 25);
+                } else {
+                    let isOverText = false;
+                    for (let i = 0; i < edits.length; i++) {
+                        const edit = edits[i];
+                        if (edit.page === currentPage) {
+                            const bounds = getTextBounds(edit, ctx);
+                            
+                            if (isPointInText(x, y, bounds)) {
+                                isOverText = true;
+                                break;
+                            }
+                        }
+                    }
+                    canvas.style.cursor = isOverText ? 'grab' : 'default';
+                }
+            });
+            
+            canvas.addEventListener('mouseup', () => {
+                draggingTextIndex = null;
+                canvas.style.cursor = 'default';
+                clearTimeout(renderTimeout);
+                renderPage(currentPage);
+            });
+            
+            canvas.addEventListener('mouseleave', () => {
+                draggingTextIndex = null;
+                canvas.style.cursor = 'default';
+            });
+
+            canvas.addEventListener('dblclick', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const ctx = canvas.getContext('2d');
+                
+                for (let i = 0; i < edits.length; i++) {
+                    const edit = edits[i];
+                    if (edit.page === currentPage) {
+                        const bounds = getTextBounds(edit, ctx);
+                        
+                        if (isPointInText(x, y, bounds)) {
+                            loadTextToEdit(i);
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+
+        function loadTextToEdit(index) {
+            const edit = edits[index];
+            selectedTextIndex = index;
+            
+            document.getElementById('textContent').value = edit.text;
+            document.getElementById('fontSize').value = edit.fontSize;
+            document.getElementById('textColor').value = edit.color;
+            document.getElementById('fontFamily').value = edit.fontFamily;
+            document.getElementById('posX').value = edit.posX;
+            document.getElementById('posY').value = edit.posY;
+            
+            document.getElementById('addBtn').innerHTML = '✎ Update Teks';
+            updateTextList();
+            
+            if (currentPage !== edit.page) {
+                currentPage = edit.page;
+                renderPage(currentPage);
+            }
+        }
+
+        function updateTextList() {
+            const container = document.getElementById('textListContainer');
+            
+            if (edits.length === 0) {
+                container.innerHTML = '<div style="color: #999; font-size: 12px;">Belum ada teks ditambahkan</div>';
+                return;
+            }
+
+            container.innerHTML = edits.map((edit, i) => `
+                <div class="text-item ${selectedTextIndex === i ? 'selected' : ''}" onclick="selectText(${i})">
+                    <div class="text-item-content">
+                        <div class="text-item-info">
+                            <div class="text-item-text">"${edit.text.substring(0, 20)}${edit.text.length > 20 ? '...' : ''}"</div>
+                            <div class="text-item-meta">Hal. ${edit.page} | Font: ${getDisplayFontName(edit.fontFamily)} | Size: ${edit.fontSize}px</div>
+                        </div>
+                        <div class="text-item-actions">
+                            <button class="btn-edit" onclick="editText(${i}, event)">✎</button>
+                            <button class="btn-delete" onclick="deleteText(${i}, event)">✕</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getDisplayFontName(fontName) {
+            const nameMap = {
+                'Helvetica': 'Arial',
+                'Helvetica-Bold': 'Arial Bold',
+                'Helvetica-Oblique': 'Arial Italic',
+                'Helvetica-BoldOblique': 'Arial Bold Italic',
+                'Times-Roman': 'Times New Roman',
+                'Times-Roman-Bold': 'Times New Roman Bold',
+                'Times-Roman-Italic': 'Times New Roman Italic',
+                'Times-Roman-BoldItalic': 'Times New Roman Bold Italic',
+                'Courier': 'Courier New',
+                'Courier-Bold': 'Courier New Bold',
+                'Courier-Oblique': 'Courier New Italic',
+                'Courier-BoldOblique': 'Courier New Bold Italic'
+            };
+            return nameMap[fontName] || fontName;
+        }
+
+        function selectText(index) {
+            selectedTextIndex = index;
+            updateTextList();
+            renderPage(currentPage);
+        }
+
+        function editText(index, event) {
+            event.stopPropagation();
+            loadTextToEdit(index);
+        }
+
+        function deleteText(index, event) {
+            event.stopPropagation();
+            edits.splice(index, 1);
+            if (selectedTextIndex === index) {
+                selectedTextIndex = null;
+                document.getElementById('addBtn').innerHTML = '✓ Tambah Teks';
+            }
+            updateTextList();
+            renderPage(currentPage);
+            showStatus('Teks berhasil dihapus', 'success');
+        }
+
+        async function addText() {
+            const text = document.getElementById('textContent').value;
+            const fontSize = parseInt(document.getElementById('fontSize').value);
+            const color = document.getElementById('textColor').value;
+            const fontFamily = document.getElementById('fontFamily').value;
+            const posX = parseInt(document.getElementById('posX').value);
+            const posY = parseInt(document.getElementById('posY').value);
+
+            if (!text.trim()) {
+                showStatus('Masukkan teks terlebih dahulu', 'error');
+                return;
+            }
+
+            try {
+                if (selectedTextIndex !== null) {
+                    edits[selectedTextIndex] = {
+                        text,
+                        fontSize,
+                        color,
+                        fontFamily,
+                        posX,
+                        posY,
+                        page: edits[selectedTextIndex].page
+                    };
+                    showStatus('Teks berhasil diupdate', 'success');
+                    selectedTextIndex = null;
+                    document.getElementById('addBtn').innerHTML = '✓ Tambah Teks';
+                } else {
+                    edits.push({
+                        text,
+                        fontSize,
+                        color,
+                        fontFamily,
+                        posX,
+                        posY,
+                        page: currentPage
+                    });
+                    showStatus(`Teks ditambahkan pada halaman ${currentPage}`, 'success');
+                }
+
+                renderPage(currentPage);
+                updateTextList();
+                document.getElementById('textContent').value = '';
+            } catch (error) {
+                showStatus('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function downloadPDF() {
+            if (!pdfLibDoc || edits.length === 0) {
+                showStatus('Tidak ada edit untuk diunduh', 'error');
+                return;
+            }
+
+            try {
+                showStatus('Sedang memproses PDF...', 'success');
+                
+                for (const edit of edits) {
+                    const page = pdfLibDoc.getPage(edit.page - 1);
+                    const pageHeight = page.getHeight();
+                    const rgb = hexToRgb(edit.color);
+                    
+                    const pdfPosX = edit.posX / CANVAS_SCALE;
+                    const pdfPosY = edit.posY / CANVAS_SCALE;
+                    const pdfFontSize = edit.fontSize / CANVAS_SCALE;
+                    
+                    const adjustedY = pageHeight - pdfPosY;
+                    
+                    console.log(`Adding text: "${edit.text}" at (${pdfPosX.toFixed(2)}, ${adjustedY.toFixed(2)}) with font ${pdfFontSize.toFixed(2)}`);
+                    
+                    page.drawText(edit.text, {
+                        x: pdfPosX,
+                        y: adjustedY,
+                        size: pdfFontSize,
+                        font: await pdfLibDoc.embedFont(PDFLib.StandardFonts[edit.fontFamily]),
+                        color: PDFLib.rgb(rgb.r / 255, rgb.g / 255, rgb.b / 255)
+                    });
+                }
+
+                const pdfBytes = await pdfLibDoc.save();
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'edited_document.pdf';
+                link.click();
+                
+                showStatus('✓ PDF berhasil diunduh!', 'success');
+            } catch (error) {
+                showStatus('Error mengunduh PDF: ' + error.message, 'error');
+                console.error('Download error:', error);
+            }
+        }
+
+        function clearEdits() {
+            edits = [];
+            selectedTextIndex = null;
+            currentPage = 1;
+            document.getElementById('addBtn').innerHTML = '✓ Tambah Teks';
+            renderPage(1);
+            updateTextList();
+            showStatus('Semua edit telah direset', 'success');
+        }
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : { r: 0, g: 0, b: 0 };
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('statusMsg');
+            statusEl.textContent = message;
+            statusEl.className = 'status ' + type;
+            console.log('[' + type.toUpperCase() + ']', message);
+            setTimeout(() => {
+                statusEl.className = 'status';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
